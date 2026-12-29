@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ritim Rota</title>
+  <meta name="description" content="Süreni ve zevkini söyle; yürüyüş rotanı ve müziğini hazırlayalım.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="panel">
+    <header>
+      <div class="langs" role="group" data-i18n-label="language" aria-label="Dil">
+        <button type="button" data-lang="tr" lang="tr" aria-label="Türkçe">TR</button>
+        <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+      </div>
+      <h1><a href="./">Ritim Rota</a></h1>
+      <p data-i18n="tagline">Süreni söyle, yürüyüşünü ve müziğini hazırlayalım.</p>
+    </header>
+
+    <form id="form">
+      <div class="field">
+        <label for="place" data-i18n="form.place">Nereden başlıyorsun?</label>
+        <div class="row">
+          <input id="place" maxlength="120" placeholder="Kadıköy, İstanbul" autocomplete="off">
+          <button type="button" id="locate" class="quiet" data-i18n="form.locate">Konumum</button>
+        </div>
+        <small id="place-hint">Haritaya tıklayarak da seçebilirsin.</small>
+      </div>
+
+      <div class="field">
+        <label for="minutes"><span data-i18n="form.minutes">Ne kadar vaktin var?</span> <output id="minutes-out" for="minutes"></output></label>
+        <input id="minutes" type="range" min="45" max="480" step="15" value="180">
+      </div>
+
+      <fieldset>
+        <legend data-i18n="form.interests">Neler görmek istersin?</legend>
+        <div id="interests" class="chips"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend data-i18n="form.pace">Tempon</legend>
+        <div class="segments">
+          <label><input type="radio" name="pace" value="slow"><span data-i18n="pace.slow">Sakin</span></label>
+          <label><input type="radio" name="pace" value="normal" checked><span data-i18n="pace.normal">Normal</span></label>
+          <label><input type="radio" name="pace" value="brisk"><span data-i18n="pace.brisk">Hızlı</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend data-i18n="form.music">Müzik</legend>
+        <div class="segments">
+          <label><input type="radio" name="music" value="mixed" checked><span data-i18n="music.mixed">Karışık</span></label>
+          <label><input type="radio" name="music" value="turkish"><span data-i18n="music.turkish">Yerli</span></label>
+          <label><input type="radio" name="music" value="world"><span data-i18n="music.world">Yabancı</span></label>
+          <label><input type="radio" name="music" value="instrumental"><span data-i18n="music.instrumental">Sözsüz</span></label>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <label for="start-at" data-i18n="form.start">Başlangıç saati</label>
+        <input id="start-at" type="datetime-local" aria-describedby="start-hint">
+        <small id="start-hint" data-i18n="form.start_hint">Boş bırakırsan şimdi başlar.</small>
+      </div>
+
+      <label class="check"><input type="checkbox" id="round-trip"> <span data-i18n="form.round_trip">Başladığım yere döneyim</span></label>
+
+      <button type="submit" id="submit" class="primary">Rotamı hazırla</button>
+      <p id="error" class="error" role="alert" hidden></p>
+
+      <section id="history" hidden>
+        <h2 data-i18n="form.history">Son yürüyüşlerin</h2>
+        <ul></ul>
+      </section>
+    </form>
+
+    <section id="result" hidden aria-live="polite">
+      <button type="button" id="back" class="quiet" data-i18n="result.new">Yeni rota</button>
+      <h2 id="title"></h2>
+      <p id="summary"></p>
+      <ul id="warnings"></ul>
+      <ol id="stops"></ol>
+      <div class="actions">
+        <button type="button" id="share">Bağlantıyı kopyala</button>
+        <a id="gpx" download="ritim-rota.gpx" data-i18n="result.gpx">GPX indir</a>
+        <a id="gmaps" target="_blank" rel="noopener" data-i18n="result.gmaps">Google Haritalar'da aç</a>
+      </div>
+      <p id="result-error" class="error" role="alert" hidden></p>
+      <p class="credit" data-i18n="result.credit">Mekânlar: © OpenStreetMap katkıcıları. Hava: Open-Meteo. Müzik önizlemeleri: iTunes.</p>
+    </section>
+  </main>
+
+  <div class="stage">
+    <div id="map" data-i18n-label="map.label" aria-label="Yürüyüş haritası"></div>
+    <section id="player" class="player" data-i18n-label="player.label" aria-label="Müzik çalar" hidden>
+      <div class="cassette" aria-hidden="true">
+        <span class="label" id="genre"></span>
+        <span class="window"><i class="reel"></i><i class="reel"></i></span>
+      </div>
+      <div class="now">
+        <strong id="track-title"></strong>
+        <span id="track-artist"></span>
+        <span id="track-leg"></span>
+        <div class="bar"><i id="progress"></i></div>
+      </div>
+      <div class="controls">
+        <button type="button" id="prev" data-i18n-label="player.previous" aria-label="Önceki şarkı">⏮&#xFE0E;</button>
+        <button type="button" id="play" aria-label="Çal">▶&#xFE0E;</button>
+        <button type="button" id="next" data-i18n-label="player.next" aria-label="Sonraki şarkı">⏭&#xFE0E;</button>
+      </div>
+      <a id="store" target="_blank" rel="noopener" data-i18n="player.full_song">Şarkının tamamı</a>
+      <audio id="audio" preload="none"></audio>
+    </section>
+  </div>
+  <script src="vendor/leaflet.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
